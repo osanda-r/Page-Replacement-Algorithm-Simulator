@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page Replacement Algorithm Simulator</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <h1>Page Replacement Algorithm Simulator (FIFO)</h1>
+      </header>
+
+      <main class="card" role="main">
+        <label for="ref"
+          >Reference string (a list of page numbers, max 10 pages)</label
+        >
+        <input id="ref" class="input" type="text" />
+
+        <div class="form-grid">
+          <div>
+            <label for="frames">Number of frames (3–5)</label>
+            <input
+              id="frames"
+              class="input"
+              type="number"
+              min="3"
+              max="5"
+              value="3"
+            />
+          </div>
+          <div class="form-actions">
+            <div class="controls">
+              <button id="runBtn" class="btn">Run</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="error" class="error" role="alert" aria-live="polite"></div>
+        <div id="result" class="result" aria-live="polite"></div>
+      </main>
+    </div>
+
+    <script>
+      //validatie a maximum of 10 pages and ensures each input is an integer
+      function parseReferenceString(s) {
+        const parts = s
+          .replace(/,/g, " ")
+          .split(" ")
+          .map((x) => x.trim())
+          .filter((x) => x.length > 0);
+        if (parts.length === 0)
+          throw new Error("Reference string cannot be empty.");
+        if (parts.length > 10)
+          throw new Error("Reference string max 10 pages.");
+        const pages = parts.map((p) => {
+          const n = Number(p);
+          if (!Number.isInteger(n))
+            throw new Error("Reference string must only integers.");
+          return n;
+        });
+        return pages;
+      }
+
+      //validate the number of frames input
+      function validateFrames(n) {
+        if (!Number.isInteger(n)) throw new Error("Frames must be an integer.");
+        if (n < 3 || n > 5)
+          throw new Error("Number of frames must be between 3 - 5.");
+        return n;
+      }
+
+      //FIFO page replacement algorithm part
+      function fifoSimulation(pages, nFrames) {
+        const frames = [];
+        let faults = 0;
+        const steps = [];
+
+        pages.forEach((p, i) => {
+          let fault = false;
+          //if page not already in frames show fault
+          if (!frames.includes(p)) {
+            fault = true;
+            faults++;
+            //if there's free space push. otherwise drop the oldest
+            if (frames.length < nFrames) frames.push(p);
+            else {
+              frames.shift();
+              frames.push(p);
+            }
+          }
+
+          //record the steps and copy current frames and show '-' for empty slots
+          steps.push({
+            step: i + 1,
+            ref: p,
+            frames: [
+              ...frames,
+              ...Array(Math.max(0, nFrames - frames.length)).fill("-"),
+            ],
+            status: fault ? "FAULT" : "HIT",
+          });
+        });
+
+        return { steps, faults };
+      }
+
+      //show the simulation result in a table format
+      function renderResult(container, sim) {
+        const { steps, faults } = sim;
+        const nFrames = steps && steps.length ? steps[0].frames.length : 0;
+        const finalFrames =
+          steps && steps.length ? steps[steps.length - 1].frames : [];
+        const tbl = document.createElement("table");
+        tbl.className = "result-table";
+        const thead = document.createElement("thead");
+        const hrow = document.createElement("tr");
+        ["Step", "Reference", "Frames", "Status"].forEach((h) => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          hrow.appendChild(th);
+        });
+        thead.appendChild(hrow);
+        tbl.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        steps.forEach((st) => {
+          const tr = document.createElement("tr");
+          // build inline frame so the UI clearly shows empty slots
+          const framesHTML = st.frames
+            .map((f) => {
+              const val = f === "-" ? "-" : String(f);
+              const cls = `frame-pill ${val === "-" ? "empty" : ""}`;
+              return `<span class="${cls}">${val}</span>`;
+            })
+            .join("");
+          const framesCell = `<div class="frames-inline">${framesHTML}</div>`;
+          const statusClass = st.status === "FAULT" ? "fault" : "hit";
+          tr.innerHTML = `<td>${st.step}</td><td>${st.ref}</td><td>${framesCell}</td><td><span class="badge ${statusClass}">${st.status}</span></td>`;
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+
+        const summary = document.createElement("div");
+        summary.className = "summary";
+        summary.innerHTML = `<div>Total page faults:</div><div>${faults}</div>`;
+
+        container.innerHTML = "";
+        container.appendChild(tbl);
+        container.appendChild(summary);
+      }
+
+      //Main event listener for the Run button
+      document.getElementById("runBtn").addEventListener("click", () => {
+        const refInput = document.getElementById("ref").value;
+        const framesInput = Number(document.getElementById("frames").value);
+        const err = document.getElementById("error");
+        const result = document.getElementById("result");
+        err.textContent = "";
+        result.innerHTML = "";
+
+        try {
+          const pages = parseReferenceString(refInput);
+          const nFrames = validateFrames(framesInput);
+          const sim = fifoSimulation(pages, nFrames);
+          renderResult(result, sim);
+        } catch (e) {
+          // Show validation / runtime errors to the user
+          err.textContent = e.message;
+        }
+      });
+    </script>
+  </body>
+</html>
